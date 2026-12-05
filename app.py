@@ -137,32 +137,31 @@ if foto1_file and foto2_file:
             W, H = arte_final.size
             draw = ImageDraw.Draw(arte_final)
 
-            # Fontes aumentadas para igualar exatamente ao tamanho de CICLO, PTS e R$
-            f_ciclo = pegar_fonte(int(W * 0.049))
-            f_pts = pegar_fonte(int(W * 0.062))
-            f_combo = pegar_fonte(int(W * 0.056))
-            f_preco = pegar_fonte(int(W * 0.078))
-            f_cod = pegar_fonte(int(W * 0.031))
+            # Fontes calibradas pela ALTURA (H) para bater exatamente com CICLO, PTS e R$
+            f_ciclo = pegar_fonte(int(H * 0.032))
+            f_pts = pegar_fonte(int(H * 0.042))
+            f_combo = pegar_fonte(int(H * 0.038))
+            f_preco = pegar_fonte(int(H * 0.056))
+            f_cod = pegar_fonte(int(H * 0.022))
 
-            # 1. CICLO 19 (mesmo tamanho de CICLO, alinhado e separado por 1 espaço)
-            draw.text((int(W * 0.195), int(H * 0.001)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
+            # 1. CICLO 19
+            draw.text((int(W * 0.192), int(H * 0.008)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
 
-            # 2. 50 PTS (mesmo tamanho de PTS, alinhado na mesma linha e 1 espaço antes de PTS)
+            # 2. 50 PTS
             bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
             larg_pts = bbox_pts[2] - bbox_pts[0]
-            draw.text((int(W * 0.808) - larg_pts, int(H * 0.036)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
+            draw.text((int(W * 0.808) - larg_pts, int(H * 0.042)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
 
-            # 3. Limpa toda a largura do título e escreve COMBO ATIVAÇÃO centralizado
-            cor_fundo_titulo = arte_final.getpixel((int(W * 0.05), int(H * 0.14)))
-            draw.rectangle([int(W * 0.05), int(H * 0.110), int(W * 0.95), int(H * 0.195)], fill=cor_fundo_titulo)
+            # 3. Limpa o título antigo por completo (pintando de branco puro) e escreve COMBO ATIVAÇÃO
+            draw.rectangle([int(W * 0.05), int(H * 0.110), int(W * 0.95), int(H * 0.195)], fill=(255, 255, 255))
             bbox_c = draw.textbbox((0, 0), dados["nome_combo"], font=f_combo)
             x_combo = (W - (bbox_c[2] - bbox_c[0])) // 2
-            draw.text((x_combo, int(H * 0.128)), dados["nome_combo"], fill=(35, 51, 104), font=f_combo)
+            draw.text((x_combo, int(H * 0.128)), dados["nome_combo"], fill=(35, 51, 104), font=f_combo, stroke_width=1)
 
-            # 4. Preço 2xR$ (mesmo tamanho do R$, 1 espaço após o $ e alinhado na base)
-            draw.text((int(W * 0.525), int(H * 0.206)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
+            # 4. Preço 2xR$
+            draw.text((int(W * 0.525), int(H * 0.205)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
 
-            # 5. Preço R$ Total (mesmo tamanho do R$, 1 espaço após o $ e alinhado na base)
+            # 5. Preço R$ Total
             draw.text((int(W * 0.495), int(H * 0.268)), dados["total"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
 
             # 6. Os 4 Códigos embaralhados centralizados abaixo de CÓD

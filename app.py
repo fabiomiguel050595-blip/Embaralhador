@@ -20,9 +20,9 @@ reader = carregar_ocr()
 
 def pegar_fonte(tamanho):
     caminhos_possiveis = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     ]
     for caminho in caminhos_possiveis:
         if os.path.exists(caminho):
@@ -132,7 +132,7 @@ if foto1_file and foto2_file:
             W, H = arte_final.size
             draw = ImageDraw.Draw(arte_final)
             
-            # Fontes exatamente como na sua versão aprovada
+            # Fontes calibradas
             f_ciclo = pegar_fonte(int(W * 0.043))
             f_pts = pegar_fonte(int(W * 0.055))
             f_combo = pegar_fonte(int(W * 0.056))
@@ -147,8 +147,12 @@ if foto1_file and foto2_file:
             larg_pts = bbox_pts[2] - bbox_pts[0]
             draw.text((int(W * 0.822) - larg_pts, int(H * 0.034)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
             
-            # 3. Escreve "ATIVAÇÃO" logo na frente da palavra "COMBO"
-            draw.text((int(W * 0.495), int(H * 0.132)), dados["complemento_combo"], fill=(24, 34, 86), font=f_combo, stroke_width=1)
+            # 3. Limpa a área do título e escreve "COMBO ATIVAÇÃO" limpo e centralizado
+            draw.rectangle([int(W * 0.10), int(H * 0.115), int(W * 0.90), int(H * 0.190)], fill=(255, 255, 255))
+            titulo_completo = f"COMBO {dados['complemento_combo']}"
+            bbox_t = draw.textbbox((0, 0), titulo_completo, font=f_combo)
+            x_titulo = (W - (bbox_t[2] - bbox_t[0])) // 2
+            draw.text((x_titulo, int(H * 0.130)), titulo_completo, fill=(24, 34, 86), font=f_combo, stroke_width=1)
             
             # 4. Preço 2xR$
             draw.text((int(W * 0.530), int(H * 0.213)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=1)

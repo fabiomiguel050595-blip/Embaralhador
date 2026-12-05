@@ -3,5 +3,3 @@ easyocr
 opencv-python-headless
 pillow
 numpy
-rembg
-onnxruntime

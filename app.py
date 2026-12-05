@@ -9,8 +9,8 @@ import os
 
 st.set_page_config(page_title="Embaralhador de Códigos", layout="centered")
 
-st.title("🔀 Embaralhar Códigos na Base")
-st.write("Envie a foto original para extrair os códigos e a sua foto base para colar apenas os códigos embaralhados.")
+st.title("🔀 Embaralhar 4 Códigos e Limpar Base")
+st.write("Extrai os 4 códigos da Foto 1, apaga textos e imagens da Foto 2 e cola apenas os códigos embaralhados.")
 
 @st.cache_resource
 def carregar_ocr():
@@ -31,26 +31,33 @@ def pegar_fonte(tamanho):
 
 col1, col2 = st.columns(2)
 with col1:
-    foto1_file = st.file_uploader("1️⃣ Foto Original (com os códigos)", type=["jpg", "jpeg", "png"])
+    foto1_file = st.file_uploader("1️⃣ Foto Original (com os 4 códigos)", type=["jpg", "jpeg", "png"])
 with col2:
     foto2_file = st.file_uploader("2️⃣ Foto Base (Modelo)", type=["jpg", "jpeg", "png"])
 
-def formatar_codigo(texto_bruto):
-    match = re.search(r'(\d{4,7})\s*[xX*]\s*(\d+)', texto_bruto)
-    if match:
-        numero = match.group(1)
-        qtd = match.group(2)
-        if qtd == "1":
-            return numero
-        else:
-            return f"{numero} {qtd}"
-    return texto_bruto.strip()
-
-def extrair_codigos(imagem_np):
-    resultados = reader.readtext(imagem_np)
-    textos = [res[1] for res in resultados]
-    padrao_codigo = re.compile(r'\d{4,7}\s*[xX*]\s*\d+')
-    return [formatar_codigo(t) for t in textos if padrao_codigo.search(t)]
+def extrair_todos_codigos(imagem_np):
+    # Lê a imagem ampliada e com baixa exigência de contraste para não perder o 4º código
+    resultados = reader.readtext(imagem_np, mag_ratio=2.0, text_threshold=0.35, low_text=0.3)
+    codigos_extraidos = []
+    
+    # Captura números de 5 a 7 dígitos, mesmo que o 'x' ou a quantidade estejam colados
+    padrao = re.compile(r'(\d{5,7})(?:\s*[xX*×]?\s*(\d+))?')
+    
+    for (bbox, texto, prob) in resultados:
+        if "R$" in texto or "," in texto or "/" in texto or "%" in texto:
+            continue
+            
+        matches = padrao.findall(texto)
+        for numero, qtd in matches:
+            if qtd and qtd != "1":
+                cod_formatado = f"{numero} {qtd}"
+            else:
+                cod_formatado = numero
+                
+            if cod_formatado not in codigos_extraidos:
+                codigos_extraidos.append(cod_formatado)
+                
+    return codigos_extraidos
 
 if foto1_file and foto2_file:
     img1 = Image.open(foto1_file).convert("RGB")
@@ -58,9 +65,9 @@ if foto1_file and foto2_file:
     
     st.image([img1, img2], caption=["Foto 1 (Origem)", "Foto 2 (Base)"], width=250)
     
-    if st.button("🎲 Embaralhar Apenas os Códigos", type="primary", use_container_width=True):
-        with st.spinner("Lendo e embaralhando os códigos..."):
-            codigos = extrair_codigos(np.array(img1))
+    if st.button("🚀 Limpar Base e Embaralhar os 4 Códigos", type="primary", use_container_width=True):
+        with st.spinner("Lendo os 4 códigos e limpando imagens/textos da base..."):
+            codigos = extrair_todos_codigos(np.array(img1))
             
             if not codigos:
                 st.error("Não encontrei códigos na primeira imagem.")
@@ -74,12 +81,25 @@ if foto1_file and foto2_file:
                 W, H = arte_final.size
                 draw = ImageDraw.Draw(arte_final)
                 
-                f_cod = pegar_fonte(int(W * 0.032))
+                # Pega a cor exata do fundo claro da base
+                cor_fundo = arte_final.getpixel((int(W * 0.15), int(H * 0.14)))
                 
-                # Cola apenas os códigos embaralhados centralizados abaixo de "CÓD"
+                # 1. APAGA TUDO NA FAIXA VERMELHA DO TOPO (CICLO, EDNA ARTES, NATURA, PTS)
+                cor_vermelha = arte_final.getpixel((int(W * 0.04), int(H * 0.01)))
+                draw.rectangle([int(W * 0.03), int(H * 0.002), int(W * 0.97), int(H * 0.105)], fill=cor_vermelha)
+                
+                # 2. APAGA O TÍTULO "COMBO" ABAIXO DA FAIXA VERMELHA
+                draw.rectangle([int(W * 0.15), int(H * 0.110), int(W * 0.85), int(H * 0.190)], fill=cor_fundo)
+                
+                # 3. APAGA A IMAGEM DA SACOLINHA NA DIREITA E QUALQUER IMAGEM NA PARTE DE BAIXO
+                draw.rectangle([int(W * 0.72), int(H * 0.180), int(W * 0.98), int(H * 0.360)], fill=cor_fundo)
+                draw.rectangle([int(W * 0.02), int(H * 0.380), int(W * 0.98), int(H * 0.980)], fill=cor_fundo)
+                
+                # 4. COLA OS 4 CÓDIGOS EMBARALHADOS CENTRALIZADOS ABAIXO DE "CÓD"
+                f_cod = pegar_fonte(int(W * 0.031))
                 centro_cod_x = int(W * 0.080)
-                y_cod = int(H * 0.252)
-                espacamento = int(H * 0.034)
+                y_cod = int(H * 0.250)
+                espacamento = int(H * 0.031)
                 
                 for cod in codigos_embaralhados:
                     bbox_cod = draw.textbbox((0, 0), cod, font=f_cod)
@@ -88,7 +108,7 @@ if foto1_file and foto2_file:
                     draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod)
                     y_cod += espacamento
                     
-                st.success("Pronto! Apenas os códigos foram embaralhados e inseridos.")
+                st.success(f"Pronto! {len(codigos_embaralhados)} códigos embaralhados: {', '.join(codigos_embaralhados)}")
                 st.image(arte_final, caption="Resultado Final", use_container_width=True)
                 
                 buf = io.BytesIO()
@@ -96,7 +116,7 @@ if foto1_file and foto2_file:
                 st.download_button(
                     label="⬇️ Baixar Imagem Pronta",
                     data=buf.getvalue(),
-                    file_name="codigos_embaralhados.jpg",
+                    file_name="base_limpa_4_codigos.jpg",
                     mime="image/jpeg",
                     use_container_width=True
                 )

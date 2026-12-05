@@ -5,7 +5,6 @@ from PIL import Image, ImageDraw, ImageFont
 import random
 import re
 import io
-import urllib.request
 import os
 
 st.set_page_config(page_title="Gerador de Artes Combo", layout="centered")
@@ -13,36 +12,23 @@ st.set_page_config(page_title="Gerador de Artes Combo", layout="centered")
 st.title("🎨 Gerador de Combo Automático")
 st.write("Envie a foto original com os dados e a sua base modelo para preencher e embaralhar os códigos.")
 
-# Baixa a fonte arredondada e grossa (Fredoka Bold) idêntica à da sua base
-@st.cache_resource
-def carregar_fontes():
-    font_path = "Fredoka-Bold.ttf"
-    if not os.path.exists(font_path):
-        url = "https://github.com"
-        try:
-            urllib.request.urlretrieve(url, font_path)
-        except:
-            font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-    return font_path
-
 @st.cache_resource
 def carregar_ocr():
     return easyocr.Reader(['pt'], gpu=False)
 
 reader = carregar_ocr()
-caminho_fonte = carregar_fontes()
 
 def pegar_fonte(tamanho):
-    try:
-        fonte = ImageFont.truetype(caminho_fonte, tamanho)
-        # Ativa o peso máximo (Bold/ExtraBold) se for fonte variável
-        try:
-            fonte.set_variation_by_axes([100, 700])
-        except:
-            pass
-        return fonte
-    except:
-        return ImageFont.load_default()
+    # Lista de fontes negrito reais instaladas no servidor Linux do Streamlit
+    caminhos_possiveis = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
+    ]
+    for caminho in caminhos_possiveis:
+        if os.path.exists(caminho):
+            return ImageFont.truetype(caminho, tamanho)
+    return ImageFont.load_default(size=tamanho)
 
 col1, col2 = st.columns(2)
 with col1:
@@ -51,15 +37,14 @@ with col2:
     foto2_file = st.file_uploader("2️⃣ Foto Base (Modelo)", type=["jpg", "jpeg", "png"])
 
 def formatar_codigo(texto_bruto):
-    # Separa o número principal e a quantidade (ex: "108407 x 2" -> num="108407", qtd="2")
     match = re.search(r'(\d{4,7})\s*[xX*]\s*(\d+)', texto_bruto)
     if match:
         numero = match.group(1)
         qtd = match.group(2)
         if qtd == "1":
-            return numero # Se for x 1, deixa só o número (ex: 224733)
+            return numero
         else:
-            return f"{numero} {qtd}" # Se for x 2 ou mais, tira o 'x' e deixa espaço (ex: 108407 2)
+            return f"{numero} {qtd}"
     return texto_bruto.strip()
 
 def extrair_dados(imagem_np):
@@ -75,14 +60,16 @@ def extrair_dados(imagem_np):
     pts_match = re.search(r'(\d+)\s*pts', texto_completo, re.IGNORECASE)
     pts = pts_match.group(1) if pts_match else "57"
     
-    # 3. Nome do combo
+    # 3. Nome do combo (ignora a palavra 'natura' e pega o nome real como ATIVAÇÃO)
     nome_combo = "COMBO ATIVAÇÃO"
     for i, t in enumerate(textos):
-        if "combo" in t.lower() and i + 1 < len(textos):
-            candidato = textos[i + 1].strip()
-            if not any(char.isdigit() for char in candidato):
-                nome_combo = f"COMBO {candidato.upper()}"
-                break
+        if "combo" in t.lower():
+            for j in range(i + 1, min(i + 4, len(textos))):
+                candidato = textos[j].strip().upper()
+                if "NATURA" not in candidato and not any(c.isdigit() for c in candidato) and len(candidato) > 3:
+                    nome_combo = f"COMBO {candidato}"
+                    break
+            break
                 
     # 4. Preços (2x e Valor Total)
     parcela_match = re.search(r'2\s*[xX]\s*R\$\s*([\d.,]+)', texto_completo)
@@ -98,7 +85,7 @@ def extrair_dados(imagem_np):
     if not valor_total and todos_valores:
         valor_total = todos_valores[-1]
 
-    # 5. Códigos formatados conforme o padrão da terceira foto
+    # 5. Códigos formatados
     padrao_codigo = re.compile(r'\d{4,7}\s*[xX*]\s*\d+')
     codigos = [formatar_codigo(t) for t in textos if padrao_codigo.search(t)]
     
@@ -121,7 +108,6 @@ if foto1_file and foto2_file:
         with st.spinner("Lendo dados e montando a arte..."):
             dados = extrair_dados(np.array(img1))
             
-            # Embaralha apenas os códigos
             codigos_embaralhados = dados["codigos"].copy()
             if len(codigos_embaralhados) > 1:
                 while codigos_embaralhados == dados["codigos"]:
@@ -131,36 +117,36 @@ if foto1_file and foto2_file:
             W, H = arte_final.size
             draw = ImageDraw.Draw(arte_final)
             
-            # Tamanhos de fonte calibrados pela terceira foto
-            f_ciclo = pegar_fonte(int(W * 0.043))
+            # Fontes grandes e proporcionais ao tamanho exato da sua imagem
+            f_ciclo = pegar_fonte(int(W * 0.044))
             f_pts = pegar_fonte(int(W * 0.056))
-            f_combo = pegar_fonte(int(W * 0.068))
+            f_combo = pegar_fonte(int(W * 0.065))
             f_preco = pegar_fonte(int(W * 0.062))
-            f_cod = pegar_fonte(int(W * 0.035))
+            f_cod = pegar_fonte(int(W * 0.033))
             
-            # 1. CICLO (logo à direita da palavra CICLO no topo esquerdo)
+            # 1. CICLO (ao lado direito de CICLO no topo esquerdo)
             draw.text((int(W * 0.172), int(H * 0.011)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo)
             
-            # 2. PTS (logo à esquerda da palavra PTS no topo direito)
+            # 2. PTS (à esquerda de PTS no topo direito)
             bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
             larg_pts = bbox_pts[2] - bbox_pts[0]
             draw.text((int(W * 0.838) - larg_pts, int(H * 0.036)), dados["pts"], fill=(255, 255, 255), font=f_pts)
             
-            # 3. Nome do Combo (só substitui se não for COMBO ATIVAÇÃO)
+            # 3. Nome do Combo (só altera se for diferente de COMBO ATIVAÇÃO)
             if dados["nome_combo"] != "COMBO ATIVAÇÃO":
                 draw.rectangle([int(W * 0.15), int(H * 0.12), int(W * 0.85), int(H * 0.19)], fill=(255, 255, 255))
                 bbox_c = draw.textbbox((0, 0), dados["nome_combo"], font=f_combo)
                 x_combo = (W - (bbox_c[2] - bbox_c[0])) // 2
                 draw.text((x_combo, int(H * 0.13)), dados["nome_combo"], fill=(25, 25, 112), font=f_combo)
             
-            # 4. Preço 2xR$ (alinhado ao lado do "2xR$" na pincelada amarela)
-            draw.text((int(W * 0.542), int(H * 0.211)), dados["parcela"], fill=(0, 0, 0), font=f_preco)
+            # 4. Preço 2xR$ (alinhado ao lado do "2xR$" no amarelo)
+            draw.text((int(W * 0.545), int(H * 0.211)), dados["parcela"], fill=(0, 0, 0), font=f_preco)
             
-            # 5. Preço R$ Total (alinhado ao lado do "R$" na linha de baixo do amarelo)
-            draw.text((int(W * 0.518), int(H * 0.274)), dados["total"], fill=(0, 0, 0), font=f_preco)
+            # 5. Preço R$ Total (alinhado ao lado do "R$" no amarelo)
+            draw.text((int(W * 0.520), int(H * 0.274)), dados["total"], fill=(0, 0, 0), font=f_preco)
             
-            # 6. Códigos embaralhados CENTRALIZADOS abaixo da palavra "CÓD"
-            centro_cod_x = int(W * 0.080) # Centro exato da coluna onde está "CÓD"
+            # 6. Códigos embaralhados CENTRALIZADOS abaixo de "CÓD"
+            centro_cod_x = int(W * 0.080)
             y_cod = int(H * 0.252)
             espacamento = int(H * 0.034)
             

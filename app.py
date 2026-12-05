@@ -39,7 +39,6 @@ def extrair_tudo_com_precisao(img_pil):
     W1, H1 = img_pil.size
     img_np = np.array(img_pil)
     
-    # Leitura geral com coordenadas (bbox)
     resultados = reader.readtext(img_np)
     textos_gerais = [res[1] for res in resultados]
     texto_completo = " | ".join(textos_gerais)
@@ -73,14 +72,13 @@ def extrair_tudo_com_precisao(img_pil):
     if not valor_total and todos_valores:
         valor_total = todos_valores[-1]
 
-    # 5. LOCALIZA A REGIÃO EXATA ONDE ESTÁ ESCRITO "CÓDIGOS" NA FOTO 1
+    # 5. Localiza a coluna exata dos códigos na Foto 1
     box_ancora = None
     for (bbox, texto, prob) in resultados:
         if "DIGO" in texto.upper() or "COD" in texto.upper():
             box_ancora = bbox
             break
 
-    # Define a área de recorte apenas da coluna dos códigos (ignora rodapé e o resto da foto)
     if box_ancora is not None:
         x_ancora = min(p[0] for p in box_ancora)
         y_ancora = min(p[1] for p in box_ancora)
@@ -89,19 +87,14 @@ def extrair_tudo_com_precisao(img_pil):
         y_min_crop = max(0, int(y_ancora))
         y_max_crop = min(H1, int(y_ancora + H1 * 0.30))
     else:
-        # Caso não ache a palavra "Códigos", foca no quadrante superior direito padrão
         x_min_crop = int(W1 * 0.60)
         x_max_crop = W1
         y_min_crop = int(H1 * 0.05)
         y_max_crop = int(H1 * 0.45)
 
     recorte_codigos = img_pil.crop((x_min_crop, y_min_crop, x_max_crop, y_max_crop))
-    
-    # Aumenta o contraste apenas desse recorte pequeno para ler todos os 4 códigos com 100% de precisão
     recorte_contraste = ImageEnhance.Contrast(recorte_codigos).enhance(1.4)
     res_codigos = reader.readtext(np.array(recorte_contraste), text_threshold=0.4, low_text=0.3)
-
-    # Ordena de cima para baixo (pelo eixo Y) para manter a ordem real da lista antes de embaralhar
     res_codigos.sort(key=lambda item: item[0][0][1])
 
     codigos_exatos = []
@@ -131,7 +124,7 @@ if foto1_file and foto2_file:
     st.image([img1, img2], caption=["Foto 1 (Origem)", "Foto 2 (Base)"], width=250)
 
     if st.button("🚀 Gerar Arte Completa e Embaralhar Códigos", type="primary", use_container_width=True):
-        with st.spinner("Lendo a área exata dos códigos..."):
+        with st.spinner("Gerando arte final..."):
             dados = extrair_tudo_com_precisao(img1)
 
             codigos_originais = dados["codigos"]
@@ -144,35 +137,35 @@ if foto1_file and foto2_file:
             W, H = arte_final.size
             draw = ImageDraw.Draw(arte_final)
 
-            # Fontes calibradas
-            f_ciclo = pegar_fonte(int(W * 0.043))
-            f_pts = pegar_fonte(int(W * 0.055))
+            # Fontes aumentadas para igualar exatamente ao tamanho de CICLO, PTS e R$
+            f_ciclo = pegar_fonte(int(W * 0.049))
+            f_pts = pegar_fonte(int(W * 0.062))
             f_combo = pegar_fonte(int(W * 0.056))
-            f_preco = pegar_fonte(int(W * 0.056))
+            f_preco = pegar_fonte(int(W * 0.078))
             f_cod = pegar_fonte(int(W * 0.031))
 
-            # 1. CICLO
-            draw.text((int(W * 0.178), int(H * 0.002)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
+            # 1. CICLO 19 (mesmo tamanho de CICLO, alinhado e separado por 1 espaço)
+            draw.text((int(W * 0.195), int(H * 0.001)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
 
-            # 2. PTS
+            # 2. 50 PTS (mesmo tamanho de PTS, alinhado na mesma linha e 1 espaço antes de PTS)
             bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
             larg_pts = bbox_pts[2] - bbox_pts[0]
-            draw.text((int(W * 0.822) - larg_pts, int(H * 0.034)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
+            draw.text((int(W * 0.808) - larg_pts, int(H * 0.036)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
 
-            # 3. Nome do Combo limpo (apaga uma faixa larga antes para não sobrar letra antiga)
-            cor_fundo_titulo = arte_final.getpixel((int(W * 0.08), int(H * 0.14)))
-            draw.rectangle([int(W * 0.10), int(H * 0.110), int(W * 0.90), int(H * 0.195)], fill=cor_fundo_titulo)
+            # 3. Limpa toda a largura do título e escreve COMBO ATIVAÇÃO centralizado
+            cor_fundo_titulo = arte_final.getpixel((int(W * 0.05), int(H * 0.14)))
+            draw.rectangle([int(W * 0.05), int(H * 0.110), int(W * 0.95), int(H * 0.195)], fill=cor_fundo_titulo)
             bbox_c = draw.textbbox((0, 0), dados["nome_combo"], font=f_combo)
             x_combo = (W - (bbox_c[2] - bbox_c[0])) // 2
             draw.text((x_combo, int(H * 0.128)), dados["nome_combo"], fill=(35, 51, 104), font=f_combo)
 
-            # 4. Preço 2xR$ (separado por 1 espaço do $)
-            draw.text((int(W * 0.512), int(H * 0.214)), dados["parcela"], fill=(0, 0, 0), font=f_preco)
+            # 4. Preço 2xR$ (mesmo tamanho do R$, 1 espaço após o $ e alinhado na base)
+            draw.text((int(W * 0.525), int(H * 0.206)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
 
-            # 5. Preço R$ Total (separado por 1 espaço do $)
-            draw.text((int(W * 0.485), int(H * 0.276)), dados["total"], fill=(0, 0, 0), font=f_preco)
+            # 5. Preço R$ Total (mesmo tamanho do R$, 1 espaço após o $ e alinhado na base)
+            draw.text((int(W * 0.495), int(H * 0.268)), dados["total"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
 
-            # 6. Códigos embaralhados na quantidade exata da Foto 1
+            # 6. Os 4 Códigos embaralhados centralizados abaixo de CÓD
             centro_cod_x = int(W * 0.080)
             y_cod = int(H * 0.250)
             espacamento = int(H * 0.031)
@@ -184,7 +177,7 @@ if foto1_file and foto2_file:
                 draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod)
                 y_cod += espacamento
 
-            st.success(f"Pronto! Quantidade exata ({len(codigos_embaralhados)} códigos) embaralhada: {', '.join(codigos_embaralhados)}")
+            st.success(f"Pronto! {len(codigos_embaralhados)} códigos embaralhados: {', '.join(codigos_embaralhados)}")
             st.image(arte_final, caption="Arte Final Completa", use_container_width=True)
 
             buf = io.BytesIO()

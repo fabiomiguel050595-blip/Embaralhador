@@ -59,11 +59,11 @@ def extrair_dados(imagem_np):
     pts_match = re.search(r'(\d+)\s*pts', texto_completo, re.IGNORECASE)
     pts = pts_match.group(1) if pts_match else "50"
     
-    # 3. Nome do combo (só troca se for especificamente Bronze, Prata, Ouro ou Diamante)
-    nome_combo = "COMBO ATIVAÇÃO"
+    # 3. Complemento do nome do combo (padrão ATIVAÇÃO)
+    complemento_combo = "ATIVAÇÃO"
     for nivel in ["BRONZE", "PRATA", "OURO", "DIAMANTE", "EXCLUSIVO"]:
         if nivel in texto_completo.upper():
-            nome_combo = f"COMBO {nivel}"
+            complemento_combo = nivel
             break
                 
     # 4. Preços (2x e Valor Total)
@@ -87,7 +87,7 @@ def extrair_dados(imagem_np):
     return {
         "ciclo": ciclo,
         "pts": pts,
-        "nome_combo": nome_combo,
+        "complemento_combo": complemento_combo,
         "parcela": valor_parcela,
         "total": valor_total,
         "codigos": codigos
@@ -113,32 +113,28 @@ if foto1_file and foto2_file:
             draw = ImageDraw.Draw(arte_final)
             
             # Fontes calibradas
-            f_ciclo = pegar_fonte(int(W * 0.041))
-            f_pts = pegar_fonte(int(W * 0.053))
-            f_combo = pegar_fonte(int(W * 0.065))
-            f_preco = pegar_fonte(int(W * 0.057))
+            f_ciclo = pegar_fonte(int(W * 0.043))
+            f_pts = pegar_fonte(int(W * 0.055))
+            f_combo = pegar_fonte(int(W * 0.056))
+            f_preco = pegar_fonte(int(W * 0.058))
             f_cod = pegar_fonte(int(W * 0.032))
             
-            # 1. CICLO
-            draw.text((int(W * 0.186), int(H * 0.006)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo)
+            # 1. CICLO 19 (mais perto de CICLO, alinhado para cima e mais grosso)
+            draw.text((int(W * 0.178), int(H * 0.002)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
             
-            # 2. PTS
+            # 2. 50 PTS (alinhado para cima na mesma linha de PTS e mais grosso)
             bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
             larg_pts = bbox_pts[2] - bbox_pts[0]
-            draw.text((int(W * 0.822) - larg_pts, int(H * 0.039)), dados["pts"], fill=(255, 255, 255), font=f_pts)
+            draw.text((int(W * 0.822) - larg_pts, int(H * 0.034)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
             
-            # 3. Nome do Combo (preserva o COMBO ATIVAÇÃO original da sua base!)
-            if dados["nome_combo"] != "COMBO ATIVAÇÃO":
-                draw.rectangle([int(W * 0.15), int(H * 0.12), int(W * 0.85), int(H * 0.19)], fill=(255, 255, 255))
-                bbox_c = draw.textbbox((0, 0), dados["nome_combo"], font=f_combo)
-                x_combo = (W - (bbox_c[2] - bbox_c[0])) // 2
-                draw.text((x_combo, int(H * 0.13)), dados["nome_combo"], fill=(25, 25, 112), font=f_combo)
+            # 3. Escreve "ATIVAÇÃO" logo na frente da palavra "COMBO"
+            draw.text((int(W * 0.495), int(H * 0.132)), dados["complemento_combo"], fill=(24, 34, 86), font=f_combo, stroke_width=1)
             
-            # 4. Preço 2xR$
-            draw.text((int(W * 0.542), int(H * 0.214)), dados["parcela"], fill=(0, 0, 0), font=f_preco)
+            # 4. Preço 2xR$ (um único espaço após o $, alinhado na altura e mais grosso)
+            draw.text((int(W * 0.530), int(H * 0.213)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
             
-            # 5. Preço R$ Total
-            draw.text((int(W * 0.518), int(H * 0.276)), dados["total"], fill=(0, 0, 0), font=f_preco)
+            # 5. Preço R$ Total (um único espaço após o $, alinhado na altura e mais grosso)
+            draw.text((int(W * 0.505), int(H * 0.275)), dados["total"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
             
             # 6. Códigos embaralhados CENTRALIZADOS abaixo de "CÓD"
             centro_cod_x = int(W * 0.080)

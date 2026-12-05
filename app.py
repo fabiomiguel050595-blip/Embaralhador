@@ -57,15 +57,16 @@ def extrair_dados(imagem_np):
     
     # 2. Pontos
     pts_match = re.search(r'(\d+)\s*pts', texto_completo, re.IGNORECASE)
-    pts = pts_match.group(1) if pts_match else "57"
+    pts = pts_match.group(1) if pts_match else "50"
     
-    # 3. Nome do combo
+    # 3. Nome do combo (só muda se encontrar um nome específico diferente de ATIVAÇÃO)
     nome_combo = "COMBO ATIVAÇÃO"
     for i, t in enumerate(textos):
         if "combo" in t.lower():
             for j in range(i + 1, min(i + 4, len(textos))):
                 candidato = textos[j].strip().upper()
-                if "NATURA" not in candidato and not any(c.isdigit() for c in candidato) and len(candidato) > 3:
+                # Ignora palavras soltas como NATURA, '|' ou símbolos
+                if "NATURA" not in candidato and "ATIVA" not in candidato and len(candidato) >= 4 and candidato.isalpha():
                     nome_combo = f"COMBO {candidato}"
                     break
             break
@@ -116,33 +117,33 @@ if foto1_file and foto2_file:
             W, H = arte_final.size
             draw = ImageDraw.Draw(arte_final)
             
-            # Fontes calibradas
-            f_ciclo = pegar_fonte(int(W * 0.043))
-            f_pts = pegar_fonte(int(W * 0.055))
+            # Fontes sem traço artificial exagerado, usando o negrito limpo da fonte
+            f_ciclo = pegar_fonte(int(W * 0.041))
+            f_pts = pegar_fonte(int(W * 0.053))
             f_combo = pegar_fonte(int(W * 0.065))
-            f_preco = pegar_fonte(int(W * 0.060))
-            f_cod = pegar_fonte(int(W * 0.033))
+            f_preco = pegar_fonte(int(W * 0.057))
+            f_cod = pegar_fonte(int(W * 0.032))
             
-            # 1. CICLO (subido para alinhar na mesma linha de CICLO)
-            draw.text((int(W * 0.174), int(H * 0.008)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
+            # 1. CICLO (com espaço após CICLO e alinhado na mesma linha)
+            draw.text((int(W * 0.186), int(H * 0.006)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo)
             
-            # 2. PTS (descido e ajustado para alinhar na mesma linha de PTS)
+            # 2. PTS (com espaço antes de PTS e alinhado na mesma linha)
             bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
             larg_pts = bbox_pts[2] - bbox_pts[0]
-            draw.text((int(W * 0.840) - larg_pts, int(H * 0.039)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
+            draw.text((int(W * 0.822) - larg_pts, int(H * 0.039)), dados["pts"], fill=(255, 255, 255), font=f_pts)
             
-            # 3. Nome do Combo (só altera se não for COMBO ATIVAÇÃO)
+            # 3. Nome do Combo (mantém COMBO ATIVAÇÃO intacto da base quando for ativação)
             if dados["nome_combo"] != "COMBO ATIVAÇÃO":
                 draw.rectangle([int(W * 0.15), int(H * 0.12), int(W * 0.85), int(H * 0.19)], fill=(255, 255, 255))
                 bbox_c = draw.textbbox((0, 0), dados["nome_combo"], font=f_combo)
                 x_combo = (W - (bbox_c[2] - bbox_c[0])) // 2
-                draw.text((x_combo, int(H * 0.13)), dados["nome_combo"], fill=(25, 25, 112), font=f_combo, stroke_width=1)
+                draw.text((x_combo, int(H * 0.13)), dados["nome_combo"], fill=(25, 25, 112), font=f_combo)
             
-            # 4. Preço 2xR$ (com espaçamento após o $ e negrito reforçado)
-            draw.text((int(W * 0.562), int(H * 0.213)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=2)
+            # 4. Preço 2xR$ (separado por 1 espaço do $ e na mesma espessura do 2xR$)
+            draw.text((int(W * 0.542), int(H * 0.214)), dados["parcela"], fill=(0, 0, 0), font=f_preco)
             
-            # 5. Preço R$ Total (afastado do $ para não encostar e com negrito reforçado)
-            draw.text((int(W * 0.542), int(H * 0.275)), dados["total"], fill=(0, 0, 0), font=f_preco, stroke_width=2)
+            # 5. Preço R$ Total (separado por 1 espaço do $ e alinhado na linha de baixo)
+            draw.text((int(W * 0.518), int(H * 0.276)), dados["total"], fill=(0, 0, 0), font=f_preco)
             
             # 6. Códigos embaralhados CENTRALIZADOS abaixo de "CÓD"
             centro_cod_x = int(W * 0.080)
@@ -153,7 +154,7 @@ if foto1_file and foto2_file:
                 bbox_cod = draw.textbbox((0, 0), cod, font=f_cod)
                 larg_cod = bbox_cod[2] - bbox_cod[0]
                 x_cod = centro_cod_x - (larg_cod // 2)
-                draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod, stroke_width=1)
+                draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod)
                 y_cod += espacamento
                 
             st.success("Arte gerada com sucesso!")

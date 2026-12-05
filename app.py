@@ -1,7 +1,7 @@
 import streamlit as st
 import easyocr
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 import random
 import re
 import io
@@ -35,18 +35,9 @@ with col1:
 with col2:
     foto2_file = st.file_uploader("2️⃣ Foto Base (Modelo)", type=["jpg", "jpeg", "png"])
 
-def formatar_codigo(texto_bruto):
-    match = re.search(r'(\d{4,7})\s*[xX*]\s*(\d+)', texto_bruto)
-    if match:
-        numero = match.group(1)
-        qtd = match.group(2)
-        if qtd == "1":
-            return numero
-        else:
-            return f"{numero} {qtd}"
-    return texto_bruto.strip()
-
-def extrair_dados(imagem_np):
+def extrair_dados(img_pil):
+    W1, H1 = img_pil.size
+    imagem_np = np.array(img_pil)
     resultados = reader.readtext(imagem_np)
     textos = [res[1] for res in resultados]
     texto_completo = " | ".join(textos)
@@ -80,9 +71,38 @@ def extrair_dados(imagem_np):
     if not valor_total and todos_valores:
         valor_total = todos_valores[-1]
 
-    # 5. Códigos formatados
-    padrao_codigo = re.compile(r'\d{4,7}\s*[xX*]\s*\d+')
-    codigos = [formatar_codigo(t) for t in textos if padrao_codigo.search(t)]
+    # 5. Leitura focada apenas na coluna exata dos códigos para pegar a quantidade certa
+    box_ancora = None
+    for (bbox, texto, prob) in resultados:
+        if "DIGO" in texto.upper() or "COD" in texto.upper():
+            box_ancora = bbox
+            break
+
+    if box_ancora is not None:
+        x_anc = min(p[0] for p in box_ancora)
+        y_anc = min(p[1] for p in box_ancora)
+        recorte = img_pil.crop((
+            max(0, int(x_anc - W1 * 0.05)),
+            max(0, int(y_anc)),
+            min(W1, int(x_anc + W1 * 0.32)),
+            min(H1, int(y_anc + H1 * 0.35))
+        ))
+    else:
+        recorte = img_pil.crop((int(W1 * 0.55), int(H1 * 0.05), W1, int(H1 * 0.50)))
+
+    recorte_contraste = ImageEnhance.Contrast(recorte).enhance(1.4)
+    res_cods = reader.readtext(np.array(recorte_contraste), text_threshold=0.4, low_text=0.3)
+    res_cods.sort(key=lambda item: item[0][0][1])
+
+    codigos = []
+    padrao = re.compile(r'(\d{5,7})(?:\s*[xX*×]?\s*(\d+))?')
+    for (bbox, texto, prob) in res_cods:
+        if "R$" in texto or "," in texto or "/" in texto or "%" in texto:
+            continue
+        for numero, qtd in padrao.findall(texto):
+            cod = f"{numero} {qtd}" if (qtd and qtd != "1") else numero
+            if cod not in codigos:
+                codigos.append(cod)
     
     return {
         "ciclo": ciclo,
@@ -101,7 +121,7 @@ if foto1_file and foto2_file:
     
     if st.button("🚀 Gerar Arte e Embaralhar Códigos", type="primary", use_container_width=True):
         with st.spinner("Lendo dados e montando a arte..."):
-            dados = extrair_dados(np.array(img1))
+            dados = extrair_dados(img1)
             
             codigos_embaralhados = dados["codigos"].copy()
             if len(codigos_embaralhados) > 1:
@@ -112,17 +132,17 @@ if foto1_file and foto2_file:
             W, H = arte_final.size
             draw = ImageDraw.Draw(arte_final)
             
-            # Fontes calibradas
+            # Fontes exatamente como na sua versão aprovada
             f_ciclo = pegar_fonte(int(W * 0.043))
             f_pts = pegar_fonte(int(W * 0.055))
             f_combo = pegar_fonte(int(W * 0.056))
             f_preco = pegar_fonte(int(W * 0.058))
             f_cod = pegar_fonte(int(W * 0.032))
             
-            # 1. CICLO 19 (mais perto de CICLO, alinhado para cima e mais grosso)
+            # 1. CICLO 19
             draw.text((int(W * 0.178), int(H * 0.002)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
             
-            # 2. 50 PTS (alinhado para cima na mesma linha de PTS e mais grosso)
+            # 2. 50 PTS
             bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
             larg_pts = bbox_pts[2] - bbox_pts[0]
             draw.text((int(W * 0.822) - larg_pts, int(H * 0.034)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
@@ -130,10 +150,10 @@ if foto1_file and foto2_file:
             # 3. Escreve "ATIVAÇÃO" logo na frente da palavra "COMBO"
             draw.text((int(W * 0.495), int(H * 0.132)), dados["complemento_combo"], fill=(24, 34, 86), font=f_combo, stroke_width=1)
             
-            # 4. Preço 2xR$ (um único espaço após o $, alinhado na altura e mais grosso)
+            # 4. Preço 2xR$
             draw.text((int(W * 0.530), int(H * 0.213)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
             
-            # 5. Preço R$ Total (um único espaço após o $, alinhado na altura e mais grosso)
+            # 5. Preço R$ Total
             draw.text((int(W * 0.505), int(H * 0.275)), dados["total"], fill=(0, 0, 0), font=f_preco, stroke_width=1)
             
             # 6. Códigos embaralhados CENTRALIZADOS abaixo de "CÓD"
@@ -148,7 +168,7 @@ if foto1_file and foto2_file:
                 draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod)
                 y_cod += espacamento
                 
-            st.success("Arte gerada com sucesso!")
+            st.success(f"Arte gerada com sucesso! ({len(codigos_embaralhados)} códigos)")
             st.image(arte_final, caption="Resultado Final", use_container_width=True)
             
             buf = io.BytesIO()

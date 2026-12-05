@@ -7,10 +7,10 @@ import re
 import io
 import os
 
-st.set_page_config(page_title="Gerador de Artes Combo", layout="centered")
+st.set_page_config(page_title="Embaralhador de Códigos", layout="centered")
 
-st.title("🎨 Gerador de Combo Automático")
-st.write("Envie a foto original com os dados e a sua base modelo para preencher e embaralhar os códigos.")
+st.title("🔀 Embaralhar Códigos na Base")
+st.write("Envie a foto original para extrair os códigos e a sua foto base para colar apenas os códigos embaralhados.")
 
 @st.cache_resource
 def carregar_ocr():
@@ -31,7 +31,7 @@ def pegar_fonte(tamanho):
 
 col1, col2 = st.columns(2)
 with col1:
-    foto1_file = st.file_uploader("1️⃣ Foto Original (Dados)", type=["jpg", "jpeg", "png"])
+    foto1_file = st.file_uploader("1️⃣ Foto Original (com os códigos)", type=["jpg", "jpeg", "png"])
 with col2:
     foto2_file = st.file_uploader("2️⃣ Foto Base (Modelo)", type=["jpg", "jpeg", "png"])
 
@@ -46,121 +46,57 @@ def formatar_codigo(texto_bruto):
             return f"{numero} {qtd}"
     return texto_bruto.strip()
 
-def extrair_dados(imagem_np):
+def extrair_codigos(imagem_np):
     resultados = reader.readtext(imagem_np)
     textos = [res[1] for res in resultados]
-    texto_completo = " | ".join(textos)
-    
-    # 1. Ciclo
-    ciclo_match = re.search(r'CICLO\s*(\d+)', texto_completo, re.IGNORECASE)
-    ciclo = ciclo_match.group(1) if ciclo_match else "19"
-    
-    # 2. Pontos
-    pts_match = re.search(r'(\d+)\s*pts', texto_completo, re.IGNORECASE)
-    pts = pts_match.group(1) if pts_match else "50"
-    
-    # 3. Nome completo do combo (padrão COMBO ATIVAÇÃO)
-    nome_combo = "COMBO ATIVAÇÃO"
-    for nivel in ["BRONZE", "PRATA", "OURO", "DIAMANTE", "EXCLUSIVO"]:
-        if nivel in texto_completo.upper():
-            nome_combo = f"COMBO {nivel}"
-            break
-                
-    # 4. Preços (2x e Valor Total)
-    parcela_match = re.search(r'2\s*[xX]\s*R\$\s*([\d.,]+)', texto_completo)
-    valor_parcela = parcela_match.group(1) if parcela_match else ""
-    
-    todos_valores = re.findall(r'R\$\s*([\d.,]+)', texto_completo)
-    valor_total = ""
-    if len(todos_valores) >= 2:
-        for v in reversed(todos_valores):
-            if v != valor_parcela and "93,24" not in v and "92,96" not in v:
-                valor_total = v
-                break
-    if not valor_total and todos_valores:
-        valor_total = todos_valores[-1]
-
-    # 5. Códigos formatados
     padrao_codigo = re.compile(r'\d{4,7}\s*[xX*]\s*\d+')
-    codigos = [formatar_codigo(t) for t in textos if padrao_codigo.search(t)]
-    
-    return {
-        "ciclo": ciclo,
-        "pts": pts,
-        "nome_combo": nome_combo,
-        "parcela": valor_parcela,
-        "total": valor_total,
-        "codigos": codigos
-    }
+    return [formatar_codigo(t) for t in textos if padrao_codigo.search(t)]
 
 if foto1_file and foto2_file:
     img1 = Image.open(foto1_file).convert("RGB")
     img2 = Image.open(foto2_file).convert("RGB")
     
-    st.image([img1, img2], caption=["Foto 1 (Dados)", "Foto 2 (Base)"], width=250)
+    st.image([img1, img2], caption=["Foto 1 (Origem)", "Foto 2 (Base)"], width=250)
     
-    if st.button("🚀 Gerar Arte e Embaralhar Códigos", type="primary", use_container_width=True):
-        with st.spinner("Lendo dados e montando a arte..."):
-            dados = extrair_dados(np.array(img1))
+    if st.button("🎲 Embaralhar Apenas os Códigos", type="primary", use_container_width=True):
+        with st.spinner("Lendo e embaralhando os códigos..."):
+            codigos = extrair_codigos(np.array(img1))
             
-            codigos_embaralhados = dados["codigos"].copy()
-            if len(codigos_embaralhados) > 1:
-                while codigos_embaralhados == dados["codigos"]:
-                    random.shuffle(codigos_embaralhados)
-            
-            arte_final = img2.copy()
-            W, H = arte_final.size
-            draw = ImageDraw.Draw(arte_final)
-            
-            # Fontes calibradas
-            f_ciclo = pegar_fonte(int(W * 0.043))
-            f_pts = pegar_fonte(int(W * 0.055))
-            f_combo = pegar_fonte(int(W * 0.056))
-            f_preco = pegar_fonte(int(W * 0.056))
-            f_cod = pegar_fonte(int(W * 0.032))
-            
-            # 1. CICLO 19 (Aprovado!)
-            draw.text((int(W * 0.178), int(H * 0.002)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
-            
-            # 2. 50 PTS (Aprovado!)
-            bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
-            larg_pts = bbox_pts[2] - bbox_pts[0]
-            draw.text((int(W * 0.822) - larg_pts, int(H * 0.034)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
-            
-            # 3. Limpa a linha do título usando a cor exata do fundo e escreve "COMBO ATIVAÇÃO" na cor azul-marinho da Foto 2
-            cor_fundo_titulo = arte_final.getpixel((int(W * 0.10), int(H * 0.14)))
-            draw.rectangle([int(W * 0.15), int(H * 0.115), int(W * 0.85), int(H * 0.185)], fill=cor_fundo_titulo)
-            bbox_c = draw.textbbox((0, 0), dados["nome_combo"], font=f_combo)
-            x_combo = (W - (bbox_c[2] - bbox_c[0])) // 2
-            draw.text((x_combo, int(H * 0.128)), dados["nome_combo"], fill=(35, 51, 104), font=f_combo)
-            
-            # 4. Preço 2xR$ (separado por 1 espaço do $, no mesmo alinhamento e espessura)
-            draw.text((int(W * 0.515), int(H * 0.214)), dados["parcela"], fill=(0, 0, 0), font=f_preco)
-            
-            # 5. Preço R$ Total (separado por 1 espaço do $, no mesmo alinhamento e espessura)
-            draw.text((int(W * 0.488), int(H * 0.276)), dados["total"], fill=(0, 0, 0), font=f_preco)
-            
-            # 6. Códigos embaralhados CENTRALIZADOS abaixo de "CÓD" (Aprovado!)
-            centro_cod_x = int(W * 0.080)
-            y_cod = int(H * 0.252)
-            espacamento = int(H * 0.034)
-            
-            for cod in codigos_embaralhados:
-                bbox_cod = draw.textbbox((0, 0), cod, font=f_cod)
-                larg_cod = bbox_cod[2] - bbox_cod[0]
-                x_cod = centro_cod_x - (larg_cod // 2)
-                draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod)
-                y_cod += espacamento
+            if not codigos:
+                st.error("Não encontrei códigos na primeira imagem.")
+            else:
+                codigos_embaralhados = codigos.copy()
+                if len(codigos_embaralhados) > 1:
+                    while codigos_embaralhados == codigos:
+                        random.shuffle(codigos_embaralhados)
                 
-            st.success("Arte gerada com sucesso!")
-            st.image(arte_final, caption="Resultado Final", use_container_width=True)
-            
-            buf = io.BytesIO()
-            arte_final.save(buf, format="JPEG", quality=95)
-            st.download_button(
-                label="⬇️ Baixar Arte Pronta",
-                data=buf.getvalue(),
-                file_name=f"combo_ciclo_{dados['ciclo']}.jpg",
-                mime="image/jpeg",
-                use_container_width=True
-            )
+                arte_final = img2.copy()
+                W, H = arte_final.size
+                draw = ImageDraw.Draw(arte_final)
+                
+                f_cod = pegar_fonte(int(W * 0.032))
+                
+                # Cola apenas os códigos embaralhados centralizados abaixo de "CÓD"
+                centro_cod_x = int(W * 0.080)
+                y_cod = int(H * 0.252)
+                espacamento = int(H * 0.034)
+                
+                for cod in codigos_embaralhados:
+                    bbox_cod = draw.textbbox((0, 0), cod, font=f_cod)
+                    larg_cod = bbox_cod[2] - bbox_cod[0]
+                    x_cod = centro_cod_x - (larg_cod // 2)
+                    draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod)
+                    y_cod += espacamento
+                    
+                st.success("Pronto! Apenas os códigos foram embaralhados e inseridos.")
+                st.image(arte_final, caption="Resultado Final", use_container_width=True)
+                
+                buf = io.BytesIO()
+                arte_final.save(buf, format="JPEG", quality=95)
+                st.download_button(
+                    label="⬇️ Baixar Imagem Pronta",
+                    data=buf.getvalue(),
+                    file_name="codigos_embaralhados.jpg",
+                    mime="image/jpeg",
+                    use_container_width=True
+                )

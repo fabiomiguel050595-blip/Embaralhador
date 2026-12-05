@@ -19,7 +19,6 @@ def carregar_ocr():
 reader = carregar_ocr()
 
 def pegar_fonte(tamanho):
-    # Lista de fontes negrito reais instaladas no servidor Linux do Streamlit
     caminhos_possiveis = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -60,7 +59,7 @@ def extrair_dados(imagem_np):
     pts_match = re.search(r'(\d+)\s*pts', texto_completo, re.IGNORECASE)
     pts = pts_match.group(1) if pts_match else "57"
     
-    # 3. Nome do combo (ignora a palavra 'natura' e pega o nome real como ATIVAÇÃO)
+    # 3. Nome do combo
     nome_combo = "COMBO ATIVAÇÃO"
     for i, t in enumerate(textos):
         if "combo" in t.lower():
@@ -117,33 +116,33 @@ if foto1_file and foto2_file:
             W, H = arte_final.size
             draw = ImageDraw.Draw(arte_final)
             
-            # Fontes grandes e proporcionais ao tamanho exato da sua imagem
-            f_ciclo = pegar_fonte(int(W * 0.044))
-            f_pts = pegar_fonte(int(W * 0.056))
+            # Fontes calibradas
+            f_ciclo = pegar_fonte(int(W * 0.043))
+            f_pts = pegar_fonte(int(W * 0.055))
             f_combo = pegar_fonte(int(W * 0.065))
-            f_preco = pegar_fonte(int(W * 0.062))
+            f_preco = pegar_fonte(int(W * 0.060))
             f_cod = pegar_fonte(int(W * 0.033))
             
-            # 1. CICLO (ao lado direito de CICLO no topo esquerdo)
-            draw.text((int(W * 0.172), int(H * 0.011)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo)
+            # 1. CICLO (subido para alinhar na mesma linha de CICLO)
+            draw.text((int(W * 0.174), int(H * 0.008)), dados["ciclo"], fill=(255, 255, 255), font=f_ciclo, stroke_width=1)
             
-            # 2. PTS (à esquerda de PTS no topo direito)
+            # 2. PTS (descido e ajustado para alinhar na mesma linha de PTS)
             bbox_pts = draw.textbbox((0, 0), dados["pts"], font=f_pts)
             larg_pts = bbox_pts[2] - bbox_pts[0]
-            draw.text((int(W * 0.838) - larg_pts, int(H * 0.036)), dados["pts"], fill=(255, 255, 255), font=f_pts)
+            draw.text((int(W * 0.840) - larg_pts, int(H * 0.039)), dados["pts"], fill=(255, 255, 255), font=f_pts, stroke_width=1)
             
-            # 3. Nome do Combo (só altera se for diferente de COMBO ATIVAÇÃO)
+            # 3. Nome do Combo (só altera se não for COMBO ATIVAÇÃO)
             if dados["nome_combo"] != "COMBO ATIVAÇÃO":
                 draw.rectangle([int(W * 0.15), int(H * 0.12), int(W * 0.85), int(H * 0.19)], fill=(255, 255, 255))
                 bbox_c = draw.textbbox((0, 0), dados["nome_combo"], font=f_combo)
                 x_combo = (W - (bbox_c[2] - bbox_c[0])) // 2
-                draw.text((x_combo, int(H * 0.13)), dados["nome_combo"], fill=(25, 25, 112), font=f_combo)
+                draw.text((x_combo, int(H * 0.13)), dados["nome_combo"], fill=(25, 25, 112), font=f_combo, stroke_width=1)
             
-            # 4. Preço 2xR$ (alinhado ao lado do "2xR$" no amarelo)
-            draw.text((int(W * 0.545), int(H * 0.211)), dados["parcela"], fill=(0, 0, 0), font=f_preco)
+            # 4. Preço 2xR$ (com espaçamento após o $ e negrito reforçado)
+            draw.text((int(W * 0.562), int(H * 0.213)), dados["parcela"], fill=(0, 0, 0), font=f_preco, stroke_width=2)
             
-            # 5. Preço R$ Total (alinhado ao lado do "R$" no amarelo)
-            draw.text((int(W * 0.520), int(H * 0.274)), dados["total"], fill=(0, 0, 0), font=f_preco)
+            # 5. Preço R$ Total (afastado do $ para não encostar e com negrito reforçado)
+            draw.text((int(W * 0.542), int(H * 0.275)), dados["total"], fill=(0, 0, 0), font=f_preco, stroke_width=2)
             
             # 6. Códigos embaralhados CENTRALIZADOS abaixo de "CÓD"
             centro_cod_x = int(W * 0.080)
@@ -154,7 +153,7 @@ if foto1_file and foto2_file:
                 bbox_cod = draw.textbbox((0, 0), cod, font=f_cod)
                 larg_cod = bbox_cod[2] - bbox_cod[0]
                 x_cod = centro_cod_x - (larg_cod // 2)
-                draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod)
+                draw.text((x_cod, y_cod), cod, fill=(0, 0, 0), font=f_cod, stroke_width=1)
                 y_cod += espacamento
                 
             st.success("Arte gerada com sucesso!")
